@@ -89,6 +89,22 @@ struct LoadedConfiguration3
    Eigen::Vector3d	Ttip;
 };
 
+struct LoadedConfiguration2
+{
+    Eigen::Vector2d PsiL;
+    Eigen::Vector2d Beta;
+    Eigen::Vector3d Ftip;
+    Eigen::Vector3d Ttip;
+};
+
+struct LoadedConfiguration1
+{
+    Eigen::Vector<double,1> PsiL;
+    Eigen::Vector<double,1> Beta;
+    Eigen::Vector3d Ftip;
+    Eigen::Vector3d Ttip;
+};
+
 Configuration3	get_random_config_for_cannula( Cannula3 const& C, default_random_engine& eng )
 {
    uniform_real_distribution<double> beta1_dist( -get<0>( C ).GetLength(), 0.0e-3 );
@@ -1268,7 +1284,7 @@ void test_Zga_with_loads()
 
 }
 
-void test_kinematics_with_loads()
+void test_kinematics_with_loads3()
 {
    using namespace Functions;
    boost::io::ios_all_saver iosaver( std::cout );
@@ -1297,15 +1313,17 @@ void test_kinematics_with_loads()
    q.Ftip << 2.0, -2.0, 0.0;
    q.Ttip << 0.0, 0.0, 0.0;
 
-   typedef CTR::DeclareOptions< Option::ComputeGeometry, Option::ComputeJacobian, Option::ExternalLoads, Option::ComputeCompliance >::options	OType;
+//    typedef CTR::DeclareOptions< Option::ComputeGeometry, Option::ComputeJacobian, Option::ExternalLoads, Option::ComputeCompliance >::options	OType;
+   typedef CTR::DeclareOptions< Option::ComputeGeometry, Option::ExternalLoads>::options	OType;
 
    std::default_random_engine	eng;
    Utility::CodeTimer ct;
    ct.start();
    KinRet< State<3, OType> >	ret, ret2;
 
-   for (int i = 0; i < 1000; ++i) {
-      ret = CTR::Kinematics( cannula, q, OType(), 0 );
+   int N_iter = 10000;
+   for (int i = 0; i < N_iter; ++i) {
+      ret = CTR::Kinematics( cannula, q, OType(), 20, 10.0 / 0.01 );
    }
    ct.stop();
    ret2 = CTR::Kinematics( cannula, q, OType(), 200, 10.0 / 0.001 );
@@ -1315,97 +1333,169 @@ void test_kinematics_with_loads()
    std::cout << "quaternion angle err: " << Utility::quaternion_angle( Utility::quaternion_mult( Utility::quaternion_conj( ret.qTip ), ret2.qTip ) ) << std::endl;
 
    //Eigen::Matrix<double, 6, 6>	JJ = CTR::GetTipJacobianForTube1(ret2.y_final);
-   std::cout << "kinematics rate: " << 1000.0 / ct.elapsed() << std::endl;
+   std::cout << "kinematics rate: " << double(N_iter) / ct.elapsed() << std::endl;
    std::cout << "y_final = " << std::endl << ret2.y_final << std::endl;
 
    using namespace Utility;
    std::cout << "position: " << ret2.pTip.transpose() << std::endl;
    std::cout << "orientation: " << std::endl << quaternion_to_rotation_matrix( ret2.qTip ) << std::endl;
 
-   Eigen::Matrix<double, 6, 6> Zta = Eigen::Matrix<double, 6, 6>::Zero();
-   Eigen::Matrix<double, 6, 6> Zla = Eigen::Matrix<double, 6, 6>::Zero();
-   double h = 1e-7;
-   {
-      LoadedConfiguration3 qP = q;
-      Eigen::Vector3d dir = Eigen::Vector3d::UnitX();
-      qP.PsiL += h * dir;
-      LoadedConfiguration3 qN = q;
-      qN.PsiL -= h * dir;
+//    Eigen::Matrix<double, 6, 6> Zta = Eigen::Matrix<double, 6, 6>::Zero();
+//    Eigen::Matrix<double, 6, 6> Zla = Eigen::Matrix<double, 6, 6>::Zero();
+//    double h = 1e-7;
+//    {
+//       LoadedConfiguration3 qP = q;
+//       Eigen::Vector3d dir = Eigen::Vector3d::UnitX();
+//       qP.PsiL += h * dir;
+//       LoadedConfiguration3 qN = q;
+//       qN.PsiL -= h * dir;
 
-      auto retP = CTR::Kinematics( cannula, qP, OType(), 100, 10.0 / 0.001 );
-      auto retN = CTR::Kinematics( cannula, qN, OType(), 100, 10.0 / 0.001 );
+//       auto retP = CTR::Kinematics( cannula, qP, OType(), 100, 10.0 / 0.001 );
+//       auto retN = CTR::Kinematics( cannula, qN, OType(), 100, 10.0 / 0.001 );
 
-      Zta.col( 0 ).topRows<3>() = (retP.y_final.Psi - retN.y_final.Psi) / 2.0 / h;
-      Zta.col( 0 ).bottomRows<3>() = (retP.y_final.Mz - retN.y_final.Mz) / 2.0 / h;
+//       Zta.col( 0 ).topRows<3>() = (retP.y_final.Psi - retN.y_final.Psi) / 2.0 / h;
+//       Zta.col( 0 ).bottomRows<3>() = (retP.y_final.Mz - retN.y_final.Mz) / 2.0 / h;
 
-      Zla.col( 0 ).topRows<3>() = (retP.y_final.Nt - retN.y_final.Nt) / 2.0 / h;
-      Zla.col( 0 ).bottomRows<3>() = (retP.y_final.Mt - retN.y_final.Mt) / 2.0 / h;
+//       Zla.col( 0 ).topRows<3>() = (retP.y_final.Nt - retN.y_final.Nt) / 2.0 / h;
+//       Zla.col( 0 ).bottomRows<3>() = (retP.y_final.Mt - retN.y_final.Mt) / 2.0 / h;
+//    }
+//    {
+//       LoadedConfiguration3 qP = q;
+//       Eigen::Vector3d dir = Eigen::Vector3d::UnitY();
+//       qP.PsiL += h * dir;
+//       LoadedConfiguration3 qN = q;
+//       qN.PsiL -= h * dir;
+
+//       auto retP = CTR::Kinematics( cannula, qP, OType(), 100, 10.0 / 0.001 );
+//       auto retN = CTR::Kinematics( cannula, qN, OType(), 100, 10.0 / 0.001 );
+
+//       Zta.col( 1 ).topRows<3>() = (retP.y_final.Psi - retN.y_final.Psi) / 2.0 / h;
+//       Zta.col( 1 ).bottomRows<3>() = (retP.y_final.Mz - retN.y_final.Mz) / 2.0 / h;
+
+//       Zla.col( 1 ).topRows<3>() = (retP.y_final.Nt - retN.y_final.Nt) / 2.0 / h;
+//       Zla.col( 1 ).bottomRows<3>() = (retP.y_final.Mt - retN.y_final.Mt) / 2.0 / h;
+//    }
+//    {
+//       LoadedConfiguration3 qP = q;
+//       Eigen::Vector3d dir = Eigen::Vector3d::UnitZ();
+//       qP.PsiL += h * dir;
+//       LoadedConfiguration3 qN = q;
+//       qN.PsiL -= h * dir;
+
+//       auto retP = CTR::Kinematics( cannula, qP, OType(), 100, 10.0 / 0.001 );
+//       auto retN = CTR::Kinematics( cannula, qN, OType(), 100, 10.0 / 0.001 );
+
+//       Zta.col( 2 ).topRows<3>() = (retP.y_final.Psi - retN.y_final.Psi) / 2.0 / h;
+//       Zta.col( 2 ).bottomRows<3>() = (retP.y_final.Mz - retN.y_final.Mz) / 2.0 / h;
+
+//       Zla.col( 2 ).topRows<3>() = (retP.y_final.Nt - retN.y_final.Nt) / 2.0 / h;
+//       Zla.col( 2 ).bottomRows<3>() = (retP.y_final.Mt - retN.y_final.Mt) / 2.0 / h;
+//    }
+
+//    cout.precision( 4 );
+//    std::cout << "Zta (fd): " << std::endl << Zta.leftCols<3>() << std::endl << std::endl;
+//    std::cout << "Zta (prop): " << std::endl << ret2.y_final.Zta.leftCols<3>() << std::endl << std::endl;
+
+//    std::cout << "Zla (fd): " << std::endl << Zla.leftCols<3>() << std::endl << std::endl;
+//    std::cout << "Zla (prop): " << std::endl << ret2.y_final.Zla.leftCols<3>() << std::endl << std::endl;
+
+//    cout.precision( 10 );
+//    std::cout << "Moment sum: " << ret2.y_final.Mz.sum() << std::endl;
+//    std::cout << "r cross F: " << std::endl << (ret2.pTip - q.Beta( 0 )*Eigen::Vector3d::UnitZ()).cross( quaternion_to_rotation_matrix( ret2.qTip ) * q.Ftip ) << std::endl;
+//    std::cout << "qtip*Mt*inv(qtip): " << std::endl << quaternion_rotate( ret2.qTip, ret2.y_final.Mt ) << std::endl;
+//    {
+//       boost::io::ios_all_saver saver( std::cout );
+//       std::cout.precision( 6 );
+
+//       std::cout << "stability: " << CTR::GetStability( ret2.y_final ) << std::endl;
+//    }
+//    std::cout.precision( 3 );
+//    Eigen::Matrix<double, 6, 6> JJ = CTR::GetTipJacobianForTube1( ret.y_final );
+//    std::cout << "Zga transformed: " << std::endl << JJ << std::endl;
+
+//    Eigen::Matrix<double, 6, 6> J = CTR::GetLoadedFDJacobianForTube1( cannula, q, 1.0e-7, 1.0e-6 );
+//    std::cout << "Jb (FD) " << std::endl << J << std::endl;
+
+//    std::cout.precision( 3 );
+//    std::cout << "error : " << std::endl << (JJ - J) << std::endl;
+//    std::cout << "error norm of positional part (F-norm) : " << (JJ - J).topRows<3>().norm() << std::endl;
+
+//    std::cout << "Compliance Matrix: " << std::endl;
+//    std::cout << CTR::GetTipComplianceForTube1( ret2.y_final ) << std::endl;
+
+
+}
+
+void test_kinematics_with_loads2()
+{
+   using namespace Functions;
+   boost::io::ios_all_saver iosaver( std::cout );
+   const char *msg = "*********************************************\n"
+      "*           Kinematics Tests                *\n"
+      "*********************************************";
+   std::cout << msg << std::endl;
+   typedef Tube< constant_fun< Vector<2>::type> >	T1_type;
+   typedef Tube< constant_fun< Vector<2>::type> >	T2_type;
+   typedef Tube< constant_fun< Vector<2>::type> >	T3_type;
+
+   constant_fun< Vector<2>::type > k1_fun( 20 * Eigen::Vector2d::UnitX() );
+   constant_fun< Vector<2>::type > k2_fun( 10 * Eigen::Vector2d::UnitX() );
+//    constant_fun< Vector<2>::type > k3_fun( 0 * Eigen::Vector2d::UnitX() );
+   T1_type T1 = make_annular_tube( 0.35, 0.3, 1.111e-3, 0.86e-3, k1_fun, 50e9, 50e9 / 2.0 / 1.33 );
+//    T2_type T2 = make_annular_tube( 0.25, 0.2, 1.4789e-3, 1.21e-3, k2_fun, 50e9, 50e9 / 2.0 / 1.33 );
+//    T3_type T3 = make_annular_tube( 0.15, 0.1, 1.8398e-3, 1.5789e-3, k3_fun, 50e9, 50e9 / 2.0 / 1.33 );
+
+//    auto cannula = std::make_tuple( T1, T2 );
+    auto cannula = std::make_tuple(T1);
+
+//    LoadedConfiguration2 q;
+
+//    q.Beta << -0.35, -0.05;
+//    q.PsiL << 0.0, 0.0;
+//    //q.PsiL << 0.0, 0.0, 0.0;
+//    q.Ftip << 0.0, -0.0, 0.0;
+//    q.Ttip << 0.0, 0.0, 0.0;
+    LoadedConfiguration1 q;
+    q.Beta << -0.1;
+    q.PsiL << 0.0;
+    q.Ftip << 0.0, 0.0, 0.0;
+    q.Ttip << 0.0, 0.0, 0.0;
+
+//    typedef CTR::DeclareOptions< Option::ComputeGeometry, Option::ComputeJacobian, Option::ExternalLoads, Option::ComputeCompliance >::options	OType;
+   typedef CTR::DeclareOptions< Option::ComputeGeometry/*, Option::ExternalLoads*/>::options	OType;
+
+   std::default_random_engine	eng;
+   Utility::CodeTimer ct;
+   ct.start();
+   KinRet< State<1, OType> >	ret, ret2;
+   KinRetDense< State<1, OType> > ret_dense;
+
+   int N_iter = 10000;
+   for (int i = 0; i < N_iter; ++i) {
+      ret = CTR::Kinematics( cannula, q, OType() );
    }
+   ct.stop();
+   ret2 = CTR::Kinematics( cannula, q, OType(), 200, 10.0 / 0.001 );
+   ret_dense = CTR::Kinematics_with_dense_output( cannula, q, OType(), 2000, 10.0/0.01);
+
+   for (unsigned i = 0; i < ret_dense.dense_state_output.size(); i++)
    {
-      LoadedConfiguration3 qP = q;
-      Eigen::Vector3d dir = Eigen::Vector3d::UnitY();
-      qP.PsiL += h * dir;
-      LoadedConfiguration3 qN = q;
-      qN.PsiL -= h * dir;
-
-      auto retP = CTR::Kinematics( cannula, qP, OType(), 100, 10.0 / 0.001 );
-      auto retN = CTR::Kinematics( cannula, qN, OType(), 100, 10.0 / 0.001 );
-
-      Zta.col( 1 ).topRows<3>() = (retP.y_final.Psi - retN.y_final.Psi) / 2.0 / h;
-      Zta.col( 1 ).bottomRows<3>() = (retP.y_final.Mz - retN.y_final.Mz) / 2.0 / h;
-
-      Zla.col( 1 ).topRows<3>() = (retP.y_final.Nt - retN.y_final.Nt) / 2.0 / h;
-      Zla.col( 1 ).bottomRows<3>() = (retP.y_final.Mt - retN.y_final.Mt) / 2.0 / h;
-   }
-   {
-      LoadedConfiguration3 qP = q;
-      Eigen::Vector3d dir = Eigen::Vector3d::UnitZ();
-      qP.PsiL += h * dir;
-      LoadedConfiguration3 qN = q;
-      qN.PsiL -= h * dir;
-
-      auto retP = CTR::Kinematics( cannula, qP, OType(), 100, 10.0 / 0.001 );
-      auto retN = CTR::Kinematics( cannula, qN, OType(), 100, 10.0 / 0.001 );
-
-      Zta.col( 2 ).topRows<3>() = (retP.y_final.Psi - retN.y_final.Psi) / 2.0 / h;
-      Zta.col( 2 ).bottomRows<3>() = (retP.y_final.Mz - retN.y_final.Mz) / 2.0 / h;
-
-      Zla.col( 2 ).topRows<3>() = (retP.y_final.Nt - retN.y_final.Nt) / 2.0 / h;
-      Zla.col( 2 ).bottomRows<3>() = (retP.y_final.Mt - retN.y_final.Mt) / 2.0 / h;
+        auto out = ret_dense.dense_state_output[i];
+        Eigen::Vector3d pi = -Utility::quaternion_rotate( Utility::quaternion_conj( out.q ), out.p ) + q.Beta( 0 )*Eigen::Vector3d::UnitZ();
+        std::cout << "p " << i << ": " << pi.transpose() << std::endl;
    }
 
-   cout.precision( 4 );
-   std::cout << "Zta (fd): " << std::endl << Zta.leftCols<3>() << std::endl << std::endl;
-   std::cout << "Zta (prop): " << std::endl << ret2.y_final.Zta.leftCols<3>() << std::endl << std::endl;
+   std::cout << "position error: " << (ret.pTip - ret2.pTip).norm() << std::endl;
+   std::cout << "quaternion mag error: " << ret.qTip.norm() - 1 << std::endl;
+   std::cout << "quaternion angle err: " << Utility::quaternion_angle( Utility::quaternion_mult( Utility::quaternion_conj( ret.qTip ), ret2.qTip ) ) << std::endl;
 
-   std::cout << "Zla (fd): " << std::endl << Zla.leftCols<3>() << std::endl << std::endl;
-   std::cout << "Zla (prop): " << std::endl << ret2.y_final.Zla.leftCols<3>() << std::endl << std::endl;
+   //Eigen::Matrix<double, 6, 6>	JJ = CTR::GetTipJacobianForTube1(ret2.y_final);
+   std::cout << "kinematics rate: " << double(N_iter) / ct.elapsed() << std::endl;
+   std::cout << "y_final = " << std::endl << ret2.y_final << std::endl;
 
-   cout.precision( 10 );
-   std::cout << "Moment sum: " << ret2.y_final.Mz.sum() << std::endl;
-   std::cout << "r cross F: " << std::endl << (ret2.pTip - q.Beta( 0 )*Eigen::Vector3d::UnitZ()).cross( quaternion_to_rotation_matrix( ret2.qTip ) * q.Ftip ) << std::endl;
-   std::cout << "qtip*Mt*inv(qtip): " << std::endl << quaternion_rotate( ret2.qTip, ret2.y_final.Mt ) << std::endl;
-   {
-      boost::io::ios_all_saver saver( std::cout );
-      std::cout.precision( 6 );
-
-      std::cout << "stability: " << CTR::GetStability( ret2.y_final ) << std::endl;
-   }
-   std::cout.precision( 3 );
-   Eigen::Matrix<double, 6, 6> JJ = CTR::GetTipJacobianForTube1( ret.y_final );
-   std::cout << "Zga transformed: " << std::endl << JJ << std::endl;
-
-   Eigen::Matrix<double, 6, 6> J = CTR::GetLoadedFDJacobianForTube1( cannula, q, 1.0e-7, 1.0e-6 );
-   std::cout << "Jb (FD) " << std::endl << J << std::endl;
-
-   std::cout.precision( 3 );
-   std::cout << "error : " << std::endl << (JJ - J) << std::endl;
-   std::cout << "error norm of positional part (F-norm) : " << (JJ - J).topRows<3>().norm() << std::endl;
-
-   std::cout << "Compliance Matrix: " << std::endl;
-   std::cout << CTR::GetTipComplianceForTube1( ret2.y_final ) << std::endl;
-
-
+   using namespace Utility;
+   std::cout << "position: " << ret2.pTip.transpose() << std::endl;
+   std::cout << "orientation: " << std::endl << quaternion_to_rotation_matrix( ret2.qTip ) << std::endl;
 }
 
 void test_kinematics()
@@ -3191,3 +3281,8 @@ void test_random_designs_and_configs()
 //   return 0;
 //}
 
+int main()
+{
+    test_kinematics_with_loads2();
+    // test_kinematics_with_loads3();
+}

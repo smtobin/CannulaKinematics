@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8.9)
+cmake_minimum_required(VERSION 3.12)
 project(cannula_kinematics)
 set(CMAKE_BUILD_TYPE Release)
 add_definitions(-std=c++14) # use C++14
@@ -13,7 +13,11 @@ include_directories(
 )
 
 file(GLOB SOURCES "src/*.cpp")
-add_library(cannula_kinematics SHARED ${SOURCES})
+# add_library(cannula_kinematics SHARED ${SOURCES})
+# target_link_libraries(cannula_kinematics Eigen3::Eigen)
+
+add_executable(Test ${SOURCES})
+target_link_libraries(Test Eigen3::Eigen)
 
 #add_library(cannula_kinematics SHARED 
 #  src/DynamicMemoryBlock.cpp
