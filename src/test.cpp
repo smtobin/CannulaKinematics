@@ -122,7 +122,69 @@ void test_single_constant_curvature_tube()
     std::cout << "Error: " << (ret2.pTip - p_tip_ana).transpose() << std::endl;
 }
 
+void test_kinematics_tl1()
+{
+    boost::io::ios_all_saver iosaver( std::cout );
+    const char *msg = "*********************************************\n"
+        "*    Testing accuracy of position integration for single constant curvature tube.               *\n"
+        "*********************************************";
+    std::cout << msg << std::endl;
+
+    // transmission length
+    double tL1 = 0.1211;   // inner
+    double tL2 = 8.1e-3;   // outer
+
+    // length of curved section
+    double arc_length1 = 0.046;  // inner
+    double arc_length2 = 0.045;  // outer
+
+    // curvature of curved section, about +X
+    double k1 = 38.8;   // inner
+    double k2 = 8.7;    // outer
+
+
+    typedef CTR::Tube< CTR::Functions::constant_fun< Eigen::Vector2d> >	T1_type;
+    CTR::Functions::constant_fun< Eigen::Vector2d > k1_fun( k1 * Eigen::Vector2d::UnitX() );
+    CTR::Functions::constant_fun< Eigen::Vector2d > k2_fun( k2 * Eigen::Vector2d::UnitX() );
+
+    // inner
+    T1_type T1 = CTR::make_annular_tube( tL1+arc_length1, tL1, 0.000508*2, 0, k1_fun, 81.97e9, 81.97e9 / 2.0 / 1.3 );
+    // outer
+    T1_type T2 = CTR::make_annular_tube( tL2+arc_length2, tL2, 0.001055*2, 0.00062*2, k2_fun, 210e9, 210e9 / 2.0 / 1.3 );
+
+    auto cannula = std::make_tuple(T1, T2);
+
+    // create configuration such that the curved section starts at (0,0,0)
+    LoadedConfiguration2 q;
+    q.Beta << -0.112, -tL2;
+    q.PsiL << M_PI, 0.0;
+    q.Ftip << 0.0, 0.0, 0.0;
+    q.Ttip << 0.0, 0.0, 0.0;
+
+    typedef CTR::DeclareOptions< CTR::Option::ComputeGeometry>::options	OType;
+
+    Utility::CodeTimer ct;
+    ct.start();
+    CTR::KinRet< CTR::State<2, OType> >  ret, ret2;
+
+    int N_iter = 10;
+    for (int i = 0; i < N_iter; ++i)
+    {
+        ret = CTR::Kinematics( cannula, q, OType() );
+    }
+    ct.stop();
+    // evaluate more accurate solution with more integration points
+    ret2 = CTR::Kinematics( cannula, q, OType(), 200, 10.0 / 0.001 );
+
+    using namespace Utility;
+    // tip position and orientation
+    std::cout << "CTR tip position:\t" << ret2.pTip.transpose() << std::endl;
+    std::cout << "CTR tip orientation:\n" << std::endl << quaternion_to_rotation_matrix( ret2.qTip ) << std::endl;
+}
+
 int main()
 {
-    test_single_constant_curvature_tube();
+    // test_single_constant_curvature_tube();
+
+    test_kinematics_tl1();
 }
