@@ -63,7 +63,7 @@ namespace CTR
 			m_kb(kb),
 			m_ct(ct),
 			m_chi(0.0,L),
-			m_uChi(tL,L,1.0e-3),
+			m_uChi(tL,L,1.0e-12),
          m_Dustar(get_derivative(m_ustar)),
          m_DuChi(get_derivative(m_uChi))
 		{}

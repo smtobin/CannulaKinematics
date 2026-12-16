@@ -65,10 +65,10 @@ void test_single_constant_curvature_tube()
     // length of curved section
     double arc_length = 0.05;
     // curvature of curved section, about +X
-    double k = 10;
+    double k = M_PI/2/0.05;
 
     typedef CTR::Tube< CTR::Functions::constant_fun< Eigen::Vector2d> >	T1_type;
-    CTR::Functions::constant_fun< Eigen::Vector2d > k1_fun( k * Eigen::Vector2d::UnitX() );
+    CTR::Functions::constant_fun< Eigen::Vector2d > k1_fun( k * Eigen::Vector2d(1,0) );
     T1_type T1 = CTR::make_annular_tube( tL+arc_length, tL, 1.111e-3, 0.86e-3, k1_fun, 50e9, 50e9 / 2.0 / 1.33 );
 
     auto cannula = std::make_tuple(T1);
@@ -114,7 +114,7 @@ void test_single_constant_curvature_tube()
     using namespace Utility;
     // tip position and orientation
     std::cout << "CTR tip position:\t" << ret2.pTip.transpose() << std::endl;
-    // std::cout << "orientation: " << std::endl << quaternion_to_rotation_matrix( ret2.qTip ) << std::endl;
+    std::cout << "orientation: " << std::endl << quaternion_to_rotation_matrix( ret2.qTip ) << std::endl;
 
     // compute the analytical tip position for a constant curvature arc
     Eigen::Vector3d p_tip_ana(0, -(1-std::cos(arc_length*k))/k, std::sin(arc_length*k)/k);
@@ -180,6 +180,60 @@ void test_kinematics_tl1()
     // tip position and orientation
     std::cout << "CTR tip position:\t" << ret2.pTip.transpose() << std::endl;
     std::cout << "CTR tip orientation:\n" << std::endl << quaternion_to_rotation_matrix( ret2.qTip ) << std::endl;
+
+}
+
+void test_kinematics_with_loads2()
+{
+    boost::io::ios_all_saver iosaver( std::cout );
+    const char *msg = "*********************************************\n"
+        "*           Kinematics Tests                *\n"
+        "*********************************************";
+    std::cout << msg << std::endl;
+    typedef CTR::Tube<CTR::Functions::constant_fun<Eigen::Vector2d>>	T_type;
+
+    CTR::Functions::constant_fun< Eigen::Vector2d > k1_fun( 10 * Eigen::Vector2d::UnitX() );
+    CTR::Functions::constant_fun< Eigen::Vector2d > k2_fun( 10 * Eigen::Vector2d::UnitX() );
+    //    constant_fun< Vector<2>::type > k3_fun( 0 * Eigen::Vector2d::UnitX() );
+    T_type T1 = CTR::make_annular_tube( 0.35, 0.3, 1.111e-3, 0.86e-3, k1_fun, 50e9, 50e9 / 2.0 / 1.33 );
+    T_type T2 = CTR::make_annular_tube( 0.25, 0.2, 1.4789e-3, 1.21e-3, k2_fun, 50e9, 50e9 / 2.0 / 1.33 );
+    //    T3_type T3 = make_annular_tube( 0.15, 0.1, 1.8398e-3, 1.5789e-3, k3_fun, 50e9, 50e9 / 2.0 / 1.33 );
+
+    //    auto cannula = std::make_tuple( T1, T2 );
+    auto cannula = std::make_tuple(T1, T2);
+
+    LoadedConfiguration2 q;
+
+    q.Beta << -0.25, -0.05;
+    q.PsiL << 0.0, 0.0;
+    q.Ftip << 0.0, -0.0, 0.0;
+    q.Ttip << 0.0, 0.0, 0.0;
+
+    // typedef CTR::DeclareOptions< Option::ComputeGeometry, Option::ComputeJacobian, Option::ExternalLoads, Option::ComputeCompliance >::options	OType;
+    typedef CTR::DeclareOptions< CTR::Option::ComputeGeometry, CTR::Option::ExternalLoads>::options	OType;
+
+    Utility::CodeTimer ct;
+    ct.start();
+    CTR::KinRet< CTR::State<2, OType> >	ret, ret2;
+
+    int N_iter = 10000;
+    for (int i = 0; i < N_iter; ++i) {
+        ret = CTR::Kinematics( cannula, q, OType() );
+    }
+    ct.stop();
+    ret2 = CTR::Kinematics( cannula, q, OType(), 200, 10.0 / 0.001 );
+
+    std::cout << "position error: " << (ret.pTip - ret2.pTip).norm() << std::endl;
+    std::cout << "quaternion mag error: " << ret.qTip.norm() - 1 << std::endl;
+    std::cout << "quaternion angle err: " << Utility::quaternion_angle( Utility::quaternion_mult( Utility::quaternion_conj( ret.qTip ), ret2.qTip ) ) << std::endl;
+
+    //Eigen::Matrix<double, 6, 6>	JJ = CTR::GetTipJacobianForTube1(ret2.y_final);
+    std::cout << "kinematics rate: " << double(N_iter) / ct.elapsed() << std::endl;
+    std::cout << "y_final = " << std::endl << ret2.y_final << std::endl;
+
+    using namespace Utility;
+    std::cout << "position: " << ret2.pTip.transpose() << std::endl;
+    std::cout << "orientation: " << std::endl << quaternion_to_rotation_matrix( ret2.qTip ) << std::endl;
 }
 
 int main()
@@ -187,4 +241,6 @@ int main()
     // test_single_constant_curvature_tube();
 
     test_kinematics_tl1();
+    test_single_constant_curvature_tube();
+    test_kinematics_with_loads2();
 }
